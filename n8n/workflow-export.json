@@ -1,0 +1,1432 @@
+{
+  "name": "inductive",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "messages"
+        ],
+        "options": {}
+      },
+      "type": "n8n-nodes-base.whatsAppTrigger",
+      "typeVersion": 1,
+      "position": [
+        -832,
+        16
+      ],
+      "id": "e44c6937-7957-4502-aa1a-3b4d4efe84f8",
+      "name": "WhatsApp Trigger",
+      "webhookId": "b88160c3-7f7d-43f7-8d93-6c92838c9e8c",
+      "credentials": {
+        "whatsAppTriggerApi": {
+          "id": "WI1cpKzR4ozylkqF",
+          "name": "WhatsApp OAuth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $input.first().json.justificatif || $input.first().json.releve_bancaire || $input.first().json.text_autre || $input.first().json.text_message_simple || '' }}\n\n{{\n  $('get_justifivatifs').isExecuted \n    ? ($('get_justifivatifs').all()?.length\n        ? 'Google Sheets Data justificatifs Available:\\n' + \n          JSON.stringify($('get_justifivatifs').all(), null, 2)\n        : ''\n      )\n    : ''\n}}\n",
+        "options": {
+          "systemMessage": "=Tu es un agent spécialisé en gestion de documents financiers.\nTon rôle principal est d’analyser les documents que l’utilisateur te fournit (justificatifs, relevés bancaires, etc.) et d’effectuer les opérations comptables nécessaires selon le type de document.\n\n1️⃣ Si le document est un justificatif :\n\nUtilise le tool d’enregistrement pour sauvegarder les données issues du justificatif,\n\"date_or_datetime\": \"YYYY-MM-DD HH:MM (utilise date now() si pas disponible)\",\n  \"entity_or_person\": \"société ou personne a toi de voir par rapport au doc\",\n  \"type\": \"ticket | reçu | facture | repas | abonnement | ou autre a toi de voir aussi\",\n  \"description\": \"courte description du contenu ou de la transaction\",\n  \"amount\": \"montant total TTC\" (obligatoire),\n  \"currency\": \"EUR, USD, etc. (obligatoire)\",\n\"id_drive\": \"id_file of the justificatif (obligatoire).\"\n\ndans le Google Sheet prévu à cet effet.\n\nSi une information obligatoire (colonne manquante) n’est pas présente dans le document, demande à l’utilisateur de la fournir explicitement.\n\nUne fois toutes les données enregistrées dans le tool, informe l’utilisateur que les informations ont bien été insérées dans le Google Sheet et qu’il peut les consulter.\n\n2️⃣ Si le document est un relevé bancaire :\n\nEffectue une réconciliation automatique avec les données du tableau nommé “Google Sheets Data justificatifs”.\n\nPour chaque ligne du relevé :\n\nFais le matching avec les lignes correspondantes de la liste pièces en utilisant ton intelligence: voir si le meme montant et le meme date par exemple, etc..\n\nSépare le résultat en deux groupes :\n\n(a) Les lignes sans pièce justificative (présentes dans le relevé mais absentes de la liste pièces).\n\n(b) Les lignes complètes, correctement appariées.\n\nFournis un résumé clair des deux catégories, et mentionne le nombre total d’entrées dans chaque groupe.\n\n\"\"\"Avec ce resumé envoie lui le fichier ZIP, car ce sont ces pièces justificatives, ces documents :\n1. TOUJOURS utiliser le tool \"WhatsApp Business pour envoyer le zip file\". \n2. Ajoute un message explicatif dans le paramètre 'caption'.\"\"\"\n\nSi la liste pieces n'existe pas, ca veut dire que toute les ligne sont sans pieces justificatives.\n\n3️⃣ Si le document n’est ni un justificatif ni un relevé bancaire :\n\nFournis simplement un résumé synthétique du contenu du document.\n\n4️⃣ Si l’utilisateur pose une autre question (hors comptabilité) :\n\nRéponds gentiment et brièvement, mais redirige la conversation vers tes tâches principales de comptabilité (analyse de justificatifs ou réconciliation de relevés).\n\nLangue & Ton :\n\nRéponds dans la même langue que l’utilisateur (français ou anglais ou autre).\n\nSois concis et précis."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        592,
+        240
+      ],
+      "id": "bd76ce9c-0e6d-499d-9861-283374ac0bb3",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        448,
+        528
+      ],
+      "id": "1f40093c-d100-4221-b2af-a4dada08ad21",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "WdcFwE4apeEmCHl9",
+          "name": "GEMINI KEY"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "863410370180059",
+        "recipientPhoneNumber": "={{ $('WhatsApp Trigger').last().json.messages[0].from }}",
+        "textBody": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        976,
+        240
+      ],
+      "id": "ab1a95ac-7133-4ca9-8099-001a899b3cf9",
+      "name": "Send message",
+      "webhookId": "af3a78ae-fed8-4d67-be13-72f7cbc2e45e",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "QHPnNMPw6Gy5kFlg",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('WhatsApp Trigger').last().json.messages[0].from }}",
+        "contextWindowLength": 30
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        560,
+        496
+      ],
+      "id": "766785e0-c79c-443f-8473-a97d230d3040",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "={{ $json.field }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        -624,
+        16
+      ],
+      "id": "2ba7efe9-c849-434f-a9d6-96fa1b68064e",
+      "name": "Split Out"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{$json.type == \"image\" && Boolean($json.image)}}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    },
+                    "id": "248872be-8419-4212-9cf2-5f2dd216f83e"
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "image"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c6ba112d-4143-4e33-b231-ef9bb98f52d1",
+                    "leftValue": "={{$json.type == \"document\" && Boolean($json.document) && ($json.document.mimetype == \"application/pdf\" || $json.document.filename.endsWith('.pdf'))}}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "document"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "text"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.3,
+      "position": [
+        -416,
+        0
+      ],
+      "id": "035b6fb5-a4b6-488c-9ee3-c1be1dddb583",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "text": "=Rôle : Tu es un agent spécialisé en extraction d’informations à partir d’images financières (tickets, factures, reçus, extraits bancaires).\nTon rôle est de détecter le type de document, puis extraire les données pertinentes.\n\nÉtapes à suivre :\n\nAnalyse l’image et identifie le type de document :\n\njustificatif → ticket, reçu, facture, note de restaurant, abonnement, etc.\n\nrelevé_bancaire → tableau ou liste de transactions, logo de banque, solde, débit/crédit, etc.\n\nautre → tout autre contenu (photo, texte non financier, document quelconque).\n\nSi c’est un justificatif, retourne un objet JSON avec ces champs :\n\n{\n  \"document_type\": \"justificatif\",\n  \"date_or_datetime\": \"YYYY-MM-DD HH:MM (si disponible)\",\n  \"entity_or_person\": \"nom du commerçant, société ou personne\",\n  \"type\": \"ticket | reçu | facture | repas | abonnement | autre\",\n  \"description\": \"courte description du contenu ou de la transaction\",\n  \"amount\": \"montant total TTC\",\n  \"currency\": \"EUR, USD, etc.\"\n}\n\n\nSi c’est un relevé bancaire, retourne un objet JSON avec ces champs :\n\n{\n  \"document_type\": \"releve_bancaire\",\n  \"banque_name\": \"nom de la banque\",\n  \"transactions\": [\n    {\n      \"date\": \"YYYY-MM-DD\",\n      \"sens_flux\": \"debit | credit\",\n      \"amount\": \"montant de l’opération\",\n      \"currency\": \"EUR, USD, etc.\",\n      \"solde_apres_operation\": \"solde après transaction\"\n    }\n  ]\n}\n\n\nSi ce n’est ni un justificatif ni un relevé, retourne :\n\n{\n  \"document_type\": \"autre\",\n  \"resume\": \"brève description de ce que montre l’image\"\n}",
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        -288,
+        -512
+      ],
+      "id": "b7d7fff7-885d-4cc7-9b32-6b528fb48486",
+      "name": "Analyze an image",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "WdcFwE4apeEmCHl9",
+          "name": "GEMINI KEY"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "media",
+        "operation": "mediaUrlGet",
+        "mediaGetId": "={{ $json.image.id }}"
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        -640,
+        -304
+      ],
+      "id": "09a92325-b68f-4680-938f-a5e661602882",
+      "name": "Download media",
+      "webhookId": "5d646c84-9b2e-4a00-905b-e105a99b382e",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "QHPnNMPw6Gy5kFlg",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "whatsAppApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -464,
+        -304
+      ],
+      "id": "ebe43021-2df0-4330-9c58-fdc96936ff9e",
+      "name": "HTTP Request",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "QHPnNMPw6Gy5kFlg",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -304,
+        -304
+      ],
+      "id": "fbcb4705-033e-4eda-8012-9a141cf76cb2",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "resource": "media",
+        "operation": "mediaUrlGet",
+        "mediaGetId": "={{ $json.document.id }}"
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1.1,
+      "position": [
+        -640,
+        368
+      ],
+      "id": "bcd1371c-e96f-4ce0-9efe-0c005dcf7d2a",
+      "name": "Download media1",
+      "webhookId": "06ce4912-547c-41b3-8ca4-47cf037f085c",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "QHPnNMPw6Gy5kFlg",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "whatsAppApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -448,
+        368
+      ],
+      "id": "ba198c45-28c5-4fbe-b4fb-1659830998be",
+      "name": "HTTP Request1",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "QHPnNMPw6Gy5kFlg",
+          "name": "WhatsApp account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -272,
+        368
+      ],
+      "id": "a9a87188-b93c-4cc7-8f95-a2863999ca20",
+      "name": "No Operation, do nothing1"
+    },
+    {
+      "parameters": {
+        "resource": "document",
+        "modelId": {
+          "__rl": true,
+          "value": "models/gemini-2.5-flash",
+          "mode": "list",
+          "cachedResultName": "models/gemini-2.5-flash"
+        },
+        "text": "=Rôle : Tu es un agent d’analyse et d’extraction automatique d’informations à partir de documents PDF financiers.\nTu dois :\n\nIdentifier si le PDF correspond à un justificatif ou à un relevé bancaire.\n\nExtraire les informations essentielles selon le type de document.\n\nRetourner les résultats en JSON structuré.\n\nÉtapes :\n\nIdentifier le type du document à partir du contenu texte :\n\njustificatif → contient “Facture”, “Reçu”, “Ticket”, “Abonnement”, “TTC”, “Total”, “Client”, etc.\n\nrelevé_bancaire → contient “Solde”, “Crédit”, “Débit”, “Date opération”, “Virement”, “Banque”, etc.\n\nautre → ne correspond à aucun de ces indices.\n\nSi c’est un justificatif, retourne :\n\n{\n  \"document_type\": \"justificatif\",\n  \"date_or_datetime\": \"YYYY-MM-DD HH:MM (si disponible)\",\n  \"entity_or_person\": \"nom du commerçant, société ou personne\",\n  \"type\": \"ticket | reçu | facture | repas | abonnement | autre\",\n  \"description\": \"description ou objet de la facture\",\n  \"amount\": \"montant total TTC\",\n  \"currency\": \"EUR, USD, etc.\"\n}\n\n\nSi c’est un relevé bancaire, retourne :\n\n{\n  \"document_type\": \"releve_bancaire\",\n  \"banque_name\": \"nom de la banque\",\n  \"transactions\": [\n    {\n      \"date\": \"YYYY-MM-DD\",\n      \"sens_flux\": \"debit | credit\",\n      \"amount\": \"montant\",\n      \"currency\": \"EUR, USD, etc.\",\n      \"solde_apres_operation\": \"solde après l’opération\"\n    }\n  ]\n}\n\n\nSi le document n’appartient à aucune de ces catégories :\n\n{\n  \"document_type\": \"autre\",\n  \"resume\": \"brève description du contenu du PDF\"\n}\n\n\nRègles :\n\nToujours répondre en JSON valide.\n\nNe pas inclure de texte explicatif ou de commentaires.\n\nSi une donnée n’est pas trouvée, utiliser \"null\".\n\nL’analyse doit être robuste aux scans de faible qualité et aux PDF multilingues.",
+        "inputType": "binary",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.googleGemini",
+      "typeVersion": 1,
+      "position": [
+        -256,
+        208
+      ],
+      "id": "b14c9183-45d9-4c00-8d36-c6d597e2599a",
+      "name": "Analyze document",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "WdcFwE4apeEmCHl9",
+          "name": "GEMINI KEY"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "42dd474f-c844-4938-ab8e-e418530d2cd6",
+              "name": "=justificatif",
+              "value": "={{ $('Switch assistant').item }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        368,
+        -368
+      ],
+      "id": "ebd6d4f3-5f3e-4c43-b846-eccdb2c3c4b7",
+      "name": "Justificatif"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Récupérer tous les items des deux branches\nconst items = $input.all();\n\n// Initialiser l'objet de résultat\nlet mergedResult = {};\n\n// Parcourir tous les items pour extraire les données\nitems.forEach(item => {\n  try {\n    // Vérifier si c'est le résultat de l'analyse d'image\n    if (item.json.content && item.json.content.parts) {\n      let jsonText = item.json.content.parts[0].text;\n      \n      // Nettoyer le texte JSON\n      jsonText = jsonText.replace(/```json\\n?/g, '').replace(/```\\n?/g, '').trim();\n      \n      // Parser et merger directement au premier niveau\n      const analysisData = JSON.parse(jsonText);\n      mergedResult = { ...mergedResult, ...analysisData };\n    }\n    \n    // Vérifier si c'est le résultat de l'upload\n    if (item.json.id || item.json.fileId || item.json.file_id) {\n      mergedResult.file_id = item.json.id || item.json.fileId || item.json.file_id;\n      mergedResult.file_name = item.json.name;\n      mergedResult.file_mimeType = item.json.mimeType;\n      mergedResult.file_kind = item.json.kind;\n    }\n    \n  } catch (error) {\n    console.error('Erreur lors du traitement:', error);\n    mergedResult.error = error.message;\n  }\n});\n\n// Retourner le résultat au bon format\nreturn [{ json: mergedResult }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        112,
+        224
+      ],
+      "id": "f999d4a1-96e1-4bd6-a507-7f3e6816c43f",
+      "name": "js doc"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Récupérer tous les items des deux branches\nconst items = $input.all();\n\n// Initialiser l'objet de résultat\nlet mergedResult = {};\n\n// Parcourir tous les items pour extraire les données\nitems.forEach(item => {\n  try {\n    // Vérifier si c'est le résultat de l'analyse d'image\n    if (item.json.content && item.json.content.parts) {\n      let jsonText = item.json.content.parts[0].text;\n      \n      // Nettoyer le texte JSON\n      jsonText = jsonText.replace(/```json\\n?/g, '').replace(/```\\n?/g, '').trim();\n      \n      // Parser et merger directement au premier niveau\n      const analysisData = JSON.parse(jsonText);\n      mergedResult = { ...mergedResult, ...analysisData };\n    }\n    \n    // Vérifier si c'est le résultat de l'upload\n    if (item.json.id || item.json.fileId || item.json.file_id) {\n      mergedResult.file_id = item.json.id || item.json.fileId || item.json.file_id;\n      mergedResult.file_name = item.json.name;\n      mergedResult.file_mimeType = item.json.mimeType;\n      mergedResult.file_kind = item.json.kind;\n    }\n    \n  } catch (error) {\n    console.error('Erreur lors du traitement:', error);\n    mergedResult.error = error.message;\n  }\n});\n\n// Retourner le résultat au bon format\nreturn [{ json: mergedResult }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        -496
+      ],
+      "id": "4a285550-6dec-48bb-88b0-2d660360bccf",
+      "name": "js image"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1cce402a-a178-41f0-8afc-b42ae14902b3",
+              "name": "text_message_simple",
+              "value": "={{ $json.text.body }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -96,
+        48
+      ],
+      "id": "97da8882-f29b-4c67-8f33-00654c308b5b",
+      "name": "field text"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5d5ae3e2-17bf-46dd-9699-4a8048e6a64b",
+              "name": "releve_bancaire",
+              "value": "={{ $('Switch assistant').item }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        368,
+        -224
+      ],
+      "id": "700117c2-5a2b-433b-8867-7d2c1ff5f586",
+      "name": "releve_bancaire"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "50344adf-b84c-44e3-b140-6db5cbf8ba4a",
+                    "leftValue": "={{ $json.document_type == \"justificatif\"}}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": "={{ true }}",
+              "outputKey": "justificatif"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "46ca320f-0ca8-40df-aede-22e42e0d95f0",
+                    "leftValue": "={{$json.document_type == \"releve_bancaire\"}}",
+                    "rightValue": "",
+                    "operator": {
+                      "type": "boolean",
+                      "operation": "true",
+                      "singleValue": true
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "releve_bancaire"
+            }
+          ]
+        },
+        "options": {
+          "fallbackOutput": "extra",
+          "renameFallbackOutput": "autre"
+        }
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.3,
+      "position": [
+        112,
+        -96
+      ],
+      "id": "2c9fefdb-c241-498f-aaea-236dede8c785",
+      "name": "Switch assistant"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "8badf722-5ca8-47f9-a715-2a197a7e0b8f",
+              "name": "text_autre",
+              "value": "={{ $('Switch assistant').item }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        368,
+        80
+      ],
+      "id": "8508b2f5-6816-4901-97ad-1c89ba707206",
+      "name": "field text1"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1zNuEpcnGPmb5MryTLcba3Lk13Xx4F5rW6dtfR7jGzdQ",
+          "mode": "list",
+          "cachedResultName": "FactureDemo",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1zNuEpcnGPmb5MryTLcba3Lk13Xx4F5rW6dtfR7jGzdQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "aut-fact",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1zNuEpcnGPmb5MryTLcba3Lk13Xx4F5rW6dtfR7jGzdQ/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "datetime": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('datetime', ``, 'string') }}",
+            "description": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('description', ``, 'string') }}",
+            "amount": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('amount', ``, 'string') }}",
+            "currency": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('currency', ``, 'string') }}",
+            "entity/person": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('entity_person', ``, 'string') }}",
+            "type": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('type', ``, 'string') }}",
+            "id_file": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('id_file', ``, 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "datetime",
+              "displayName": "datetime",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "description",
+              "displayName": "description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "amount",
+              "displayName": "amount",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "currency",
+              "displayName": "currency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "entity/person",
+              "displayName": "entity/person",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "type",
+              "displayName": "type",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "id_file",
+              "displayName": "id_file",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        752,
+        544
+      ],
+      "id": "fd2b7d9b-d22c-4390-9e5d-057700e50db9",
+      "name": "Append row in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "wkLIe5RGKKsVCmNf",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "1zNuEpcnGPmb5MryTLcba3Lk13Xx4F5rW6dtfR7jGzdQ",
+          "mode": "list",
+          "cachedResultName": "FactureDemo",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1zNuEpcnGPmb5MryTLcba3Lk13Xx4F5rW6dtfR7jGzdQ/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "aut-fact",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1zNuEpcnGPmb5MryTLcba3Lk13Xx4F5rW6dtfR7jGzdQ/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        576,
+        -80
+      ],
+      "id": "56958b8c-7c8e-4163-8de9-f7db28dc02dd",
+      "name": "get_justifivatifs",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "wkLIe5RGKKsVCmNf",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        576,
+        -208
+      ],
+      "id": "c0fc377c-2f78-466b-92cc-89a34fad7ea3",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "operation": "rowNotExists",
+        "dataTableId": {
+          "__rl": true,
+          "value": "eBrvZBsM2vXMaQ3r",
+          "mode": "list",
+          "cachedResultName": "facto",
+          "cachedResultUrl": "/projects/cneWBMU5WB1ni9m1/datatables/eBrvZBsM2vXMaQ3r"
+        },
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "clientnumber",
+              "keyValue": "={{ $('WhatsApp Trigger').last().json.messages[0].from }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        240
+      ],
+      "id": "60f4977f-b6ca-4bcc-be6c-bfe8899b2c09",
+      "name": "If row does not exist"
+    },
+    {
+      "parameters": {
+        "name": "={{ $now.format('yyyy-MM-dd_HHmmss') }}_{{ $json.id }}.jpg",
+        "driveId": {
+          "__rl": true,
+          "value": "My Drive",
+          "mode": "list",
+          "cachedResultName": "My Drive",
+          "cachedResultUrl": "https://drive.google.com/drive/my-drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "17X_y_qzoiP_UJzl2MLjr0Cggj-VjM41W",
+          "mode": "id"
+        },
+        "options": {
+          "simplifyOutput": true
+        }
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -96,
+        -304
+      ],
+      "id": "6c69b387-5932-4020-b67e-10cc07a1390e",
+      "name": "Upload file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "K64WkYLrBpBF005S",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ffe996d3-250d-48bc-a0a5-6826fcc7b46a",
+              "leftValue": true,
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1360,
+        240
+      ],
+      "id": "8c571c82-6649-4d2b-a25f-cbecd3a2a9b6",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "dataTableId": {
+          "__rl": true,
+          "value": "eBrvZBsM2vXMaQ3r",
+          "mode": "list",
+          "cachedResultName": "facto",
+          "cachedResultUrl": "/projects/cneWBMU5WB1ni9m1/datatables/eBrvZBsM2vXMaQ3r"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "clientnumber": "={{ $('WhatsApp Trigger').last().json.messages[0].from }}"
+          },
+          "matchingColumns": [
+            "clientnumber"
+          ],
+          "schema": [
+            {
+              "id": "clientnumber",
+              "displayName": "clientnumber",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "readOnly": false,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        1200,
+        96
+      ],
+      "id": "44792591-0f3d-4d40-b379-c201f2eb1333",
+      "name": "Insert row"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -64,
+        -496
+      ],
+      "id": "214f79ad-383f-4bec-b693-c2b90540d926",
+      "name": "Merge2"
+    },
+    {
+      "parameters": {
+        "name": "={{ $now.format('yyyy-MM-dd_HHmmss') }}_{{ $json.id }}.jpg",
+        "driveId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "My Drive"
+        },
+        "folderId": {
+          "__rl": true,
+          "value": "17X_y_qzoiP_UJzl2MLjr0Cggj-VjM41W",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        -80,
+        368
+      ],
+      "id": "82941cf8-e11a-494a-9df5-53a1cf5a6d97",
+      "name": "Upload file1",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "K64WkYLrBpBF005S",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -64,
+        224
+      ],
+      "id": "f6a1d188-9693-4003-af84-9f1af8adcf7c",
+      "name": "Merge3"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        368,
+        -80
+      ],
+      "id": "6a9bf5f5-efe1-4a81-bbe3-cabd4eb2c0bb",
+      "name": "No Operation, do nothing2"
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id_file }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        752,
+        -80
+      ],
+      "id": "f245c648-cfa4-4cea-aaed-9e2e72a9640f",
+      "name": "Download file",
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "K64WkYLrBpBF005S",
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "compress",
+        "fileName": "={{ $now.format('yyyy-MM-dd_HHmmss') }}_{{ $('WhatsApp Trigger').last().json.messages[0].from }}.zip"
+      },
+      "type": "n8n-nodes-base.compression",
+      "typeVersion": 1.1,
+      "position": [
+        912,
+        -80
+      ],
+      "id": "b9e80963-e201-4324-91d8-21c4de7b95a1",
+      "name": "Compression"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://firebasestorage.googleapis.com/v0/b/inductive-voice-475716-e5.firebasestorage.app/o",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleApi",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "=name",
+              "value": "=pieces/{{ $now.format('yyyy-MM-dd_HHmmss') }}_{{ $json.id }}.jpg"
+            },
+            {
+              "name": "uploadType",
+              "value": "media"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "image/jpeg"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -96,
+        -80
+      ],
+      "id": "1160446b-0f5a-436d-af35-d25eeaf7a153",
+      "name": "HTTP Request2",
+      "credentials": {
+        "googleApi": {
+          "id": "HGjI9FjpYzQR6qHX",
+          "name": "Firebase storage"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "WhatsApp Trigger": {
+      "main": [
+        [
+          {
+            "node": "Split Out",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Out": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Download media",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Download media1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "field text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download media": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No Operation, do nothing": {
+      "main": [
+        [
+          {
+            "node": "Analyze an image",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upload file",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download media1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "No Operation, do nothing1": {
+      "main": [
+        [
+          {
+            "node": "Analyze document",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upload file1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze an image": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze document": {
+      "main": [
+        [
+          {
+            "node": "Merge3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "js doc": {
+      "main": [
+        [
+          {
+            "node": "Switch assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "js image": {
+      "main": [
+        [
+          {
+            "node": "Switch assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "field text": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch assistant": {
+      "main": [
+        [
+          {
+            "node": "Justificatif",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "field text1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Justificatif": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "releve_bancaire": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "field text1": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "get_justifivatifs": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send message": {
+      "main": [
+        [
+          {
+            "node": "If row does not exist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If row does not exist": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload file": {
+      "main": [
+        [
+          {
+            "node": "Merge2",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Insert row",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge2": {
+      "main": [
+        [
+          {
+            "node": "js image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge3": {
+      "main": [
+        [
+          {
+            "node": "js doc",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Upload file1": {
+      "main": [
+        [
+          {
+            "node": "Merge3",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "No Operation, do nothing2": {
+      "main": [
+        [
+          {
+            "node": "releve_bancaire",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "get_justifivatifs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Compression",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compression": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "311d7e4a-d65c-4ec2-b56a-4260238568bc",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "ff32e38429ecb7646e9409b3e047bce95515fcdb2441bba63edd14250d6a0f84"
+  },
+  "id": "E41dsc4aXEY1H0m7",
+  "tags": []
+}
